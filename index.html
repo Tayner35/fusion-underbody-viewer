@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>2016 Fusion Hybrid Underbody Viewer</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./vendor/three/three.module.js",
+          "three/addons/": "./vendor/three/addons/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <main class="workspace">
+        <section class="viewport-panel" aria-label="Interactive 3D reconstruction viewport">
+          <header class="topbar">
+            <div class="title-block">
+              <h1>2016 Ford Fusion Hybrid SE FWD</h1>
+              <p>Oil pan and lower-engine underbody reconstruction</p>
+            </div>
+            <div class="toolbar" aria-label="Viewer controls">
+              <button class="tool active" data-mode="orbit" type="button" title="Orbit camera">Orbit</button>
+              <button class="tool active" data-toggle="labels" type="button" title="Show or hide labels">Labels</button>
+              <button class="tool active" data-toggle="scan" type="button" title="Show or hide COLMAP photo scan">Scan</button>
+              <button class="tool" data-toggle="xray" type="button" title="Fade surrounding parts">X-Ray</button>
+              <button class="tool" data-toggle="photo" type="button" title="Overlay source photo">Photo Match</button>
+              <button class="tool" data-toggle="exploded" type="button" title="Separate model layers">Exploded</button>
+              <button class="tool active" data-toggle="panel" type="button" title="Show or hide details panel">Details</button>
+            </div>
+          </header>
+          <div id="viewer" class="viewer">
+            <div id="photoOverlay" class="photo-overlay" aria-hidden="true"></div>
+            <div id="labels" class="labels-layer"></div>
+            <div class="viewer-title-card">
+              <strong id="viewerTitle">Oil pan assembly</strong>
+              <span id="viewerSubtitle">Reconstruction draft from supplied photos</span>
+            </div>
+            <div class="viewer-stats" aria-label="Model metadata">
+              <span>Procedural mesh</span>
+              <span>PBR-style materials</span>
+              <span>10 photo references</span>
+            </div>
+            <div class="camera-help">Drag to orbit · Scroll to zoom · Click labels or parts</div>
+          </div>
+          <div class="status-strip">
+            <div>
+              <span class="status-key high"></span>
+              High confidence: visible in multiple photos
+            </div>
+            <div>
+              <span class="status-key medium"></span>
+              Medium: visible but geometry inferred
+            </div>
+            <div>
+              <span class="status-key low"></span>
+              Low: contextual placement only
+            </div>
+          </div>
+        </section>
+
+        <aside id="inspector" class="inspector" aria-label="Selected component details">
+          <div class="inspector-section selected-card">
+            <p class="section-label">Selected component</p>
+            <h2 id="componentTitle">Oil pan assembly</h2>
+            <p id="componentDescription">
+              Cast aluminum lower oil pan shown both removed and installed. Shape, ribs, bolt flange, and drain
+              boss are approximated from the photo set.
+            </p>
+            <div class="meta-grid">
+              <div>
+                <span>Confidence</span>
+                <strong id="componentConfidence">High</strong>
+              </div>
+              <div>
+                <span>Evidence</span>
+                <strong id="componentEvidence">8 photos</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="inspector-section">
+            <p class="section-label">Components</p>
+            <div id="componentList" class="component-list"></div>
+          </div>
+
+          <div class="inspector-section">
+            <p class="section-label">Model notes</p>
+            <ul class="notes">
+              <li>Exact dimensions are not calibrated because no scale reference was supplied.</li>
+              <li>Oil pan geometry is a visual reconstruction, not a service-manual CAD file.</li>
+              <li>Photo-match mode uses the selected evidence image as a transparent overlay.</li>
+            </ul>
+          </div>
+        </aside>
+      </main>
+
+      <section class="photo-dock" aria-label="Source photo references">
+        <div class="photo-dock-header">
+          <div>
+            <p class="section-label">Source photos</p>
+            <h2>Reference strip</h2>
+          </div>
+          <div id="photoFilters" class="photo-filters" aria-label="Photo category filters"></div>
+          <p id="photoCaption">Select a component or thumbnail to align the model with a source view.</p>
+        </div>
+        <div id="photoStrip" class="photo-strip"></div>
+      </section>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "fusion-underbody-viewer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Static GitHub Pages viewer for a 2016 Ford Fusion underbody reconstruction.",
+  "scripts": {
+    "serve": "python3 -m http.server 5178 --bind 127.0.0.1",
+    "smoke": "python3 -m http.server 5178 --bind 127.0.0.1"
+  }
+}

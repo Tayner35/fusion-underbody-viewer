@@ -1,0 +1,15 @@
+.DS_Store
+
+# Local source captures and reconstruction working files are not required by the
+# published static viewer.
+assets/onedrive-audit/
+assets/raw/
+assets/vehicle-folder/
+assets/reconstruction/underbody-colmap/
+assets/reconstruction/underbody-fast/database.db*
+assets/reconstruction/underbody-fast/images/
+assets/reconstruction/underbody-fast/sparse/*/
+!assets/reconstruction/underbody-fast/sparse/underbody-sparse.ply
+
+# Local server/process artifacts.
+*.log
