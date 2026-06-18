@@ -227,6 +227,39 @@ const state = {
 };
 
 const maxRenderedThumbnails = 240;
+const geometryDetailMultiplier = 4;
+const boxDetailSegments = 6;
+
+function detailedSegments(value) {
+  return Math.max(value, Math.round(value * geometryDetailMultiplier));
+}
+
+function detailedBevelSegments(value) {
+  return Math.max(value, Math.round(value * 6));
+}
+
+function makeBoxGeometry(width, height, depth) {
+  return new THREE.BoxGeometry(width, height, depth, boxDetailSegments, boxDetailSegments, boxDetailSegments);
+}
+
+function makeCylinderGeometry(radiusTop, radiusBottom, height, radialSegments = 24, heightSegments = 4, openEnded = false) {
+  return new THREE.CylinderGeometry(
+    radiusTop,
+    radiusBottom,
+    height,
+    detailedSegments(radialSegments),
+    heightSegments,
+    openEnded,
+  );
+}
+
+function makeTorusGeometry(radius, tube, radialSegments = 8, tubularSegments = 32) {
+  return new THREE.TorusGeometry(radius, tube, detailedSegments(radialSegments), detailedSegments(tubularSegments));
+}
+
+function makeCircleGeometry(radius, segments = 32) {
+  return new THREE.CircleGeometry(radius, detailedSegments(segments));
+}
 
 function makeNoiseTexture(size = 128, contrast = 32, base = 150) {
   const canvas = document.createElement("canvas");
@@ -339,7 +372,7 @@ function makeExtrudedPlate(points, depth, material, bevelSize = 0.035) {
     bevelEnabled: true,
     bevelThickness: bevelSize,
     bevelSize,
-    bevelSegments: 3,
+    bevelSegments: detailedBevelSegments(3),
   });
   geometry.rotateX(Math.PI / 2);
   geometry.center();
@@ -349,7 +382,7 @@ function makeExtrudedPlate(points, depth, material, bevelSize = 0.035) {
 function makeCylinderBetween(start, end, radius, material, radialSegments = 24) {
   const direction = new THREE.Vector3().subVectors(end, start);
   const length = direction.length();
-  const geometry = new THREE.CylinderGeometry(radius, radius, length, radialSegments);
+  const geometry = makeCylinderGeometry(radius, radius, length, radialSegments);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.position.copy(start).add(end).multiplyScalar(0.5);
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
@@ -367,7 +400,7 @@ function makeTriangularFin(width, height, depth, material) {
     bevelEnabled: true,
     bevelSize: 0.01,
     bevelThickness: 0.01,
-    bevelSegments: 1,
+    bevelSegments: detailedBevelSegments(1),
   });
   geometry.center();
   const mesh = new THREE.Mesh(geometry, material);
@@ -385,7 +418,7 @@ scene.add(vehicleGroup);
 scene.add(scanGroup);
 
 const selectionMarker = new THREE.Mesh(
-  new THREE.TorusGeometry(0.34, 0.012, 10, 72),
+  makeTorusGeometry(0.34, 0.012, 10, 72),
   materials.highlight,
 );
 selectionMarker.rotation.x = Math.PI / 2;
@@ -409,10 +442,11 @@ async function loadFolderPhotoData() {
     }));
     photoById = new Map(photoData.map((photo) => [photo.id, photo]));
     viewerStatsEl.innerHTML = `
-      <span>Procedural mesh</span>
+      <span>High-detail procedural mesh</span>
       <span>${manifest.count.toLocaleString()} photo references</span>
       <span>${manifest.categories["Underside / oil pan removed"].toLocaleString()} underside frames</span>
       <span id="scanStatus">Scan layer loading</span>
+      <span id="polyStatus">Polycount loading</span>
     `;
     components.forEach((component) => {
       if (oneDrivePhotoTargets[component.id] && photoById.has(oneDrivePhotoTargets[component.id])) {
@@ -429,6 +463,13 @@ async function loadFolderPhotoData() {
 function setScanStatus(text) {
   const status = document.querySelector("#scanStatus");
   if (status) status.textContent = text;
+}
+
+function setPolyStatus() {
+  const triangles = renderer.info.render.triangles;
+  const status = document.querySelector("#polyStatus");
+  if (status) status.textContent = `${triangles.toLocaleString()} triangles`;
+  document.documentElement.dataset.triangles = String(triangles);
 }
 
 async function loadSparsePointCloud() {
@@ -557,7 +598,10 @@ function buildOilPan() {
     "catmullrom",
     0.16,
   );
-  const sealant = register(new THREE.Mesh(new THREE.TubeGeometry(sealantCurve, 128, 0.022, 8, true), materials.sealant), "rtv-flange");
+  const sealant = register(
+    new THREE.Mesh(new THREE.TubeGeometry(sealantCurve, detailedSegments(128), 0.022, detailedSegments(8), true), materials.sealant),
+    "rtv-flange",
+  );
   sealant.castShadow = true;
   panGroup.add(sealant);
 
@@ -592,13 +636,13 @@ function buildOilPan() {
     [-1.72, -0.42],
   ];
   boltPositions.forEach(([x, z]) => {
-    const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.19, 24), materials.rubber);
+    const hole = new THREE.Mesh(makeCylinderGeometry(0.08, 0.08, 0.19, 24), materials.rubber);
     hole.position.set(x, 0.11, z);
     hole.castShadow = false;
     register(hole, "rtv-flange");
     panGroup.add(hole);
 
-    const ring = register(new THREE.Mesh(new THREE.TorusGeometry(0.104, 0.012, 8, 32), materials.panDark), "rtv-flange");
+    const ring = register(new THREE.Mesh(makeTorusGeometry(0.104, 0.012, 8, 32), materials.panDark), "rtv-flange");
     ring.position.set(x, 0.18, z);
     ring.rotation.x = Math.PI / 2;
     ring.castShadow = true;
@@ -613,7 +657,7 @@ function buildOilPan() {
     [1.12, -0.46, 0.08, 0.42, 0.13, 0.2],
   ];
   ribSpecs.forEach(([x, z, width, depth, height, rotation]) => {
-    const rib = register(new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), materials.panDark), "oil-pan");
+    const rib = register(new THREE.Mesh(makeBoxGeometry(width, height, depth), materials.panDark), "oil-pan");
     rib.position.set(x, 0.16, z);
     rib.rotation.y = rotation;
     rib.castShadow = true;
@@ -628,12 +672,12 @@ function buildOilPan() {
     [1.18, -0.1, 0.09],
     [-1.18, -0.46, 0.1],
   ].forEach(([x, z, radius]) => {
-    const boss = register(new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 1.15, 0.18, 32), materials.pan), "oil-pan");
+    const boss = register(new THREE.Mesh(makeCylinderGeometry(radius, radius * 1.15, 0.18, 32), materials.pan), "oil-pan");
     boss.position.set(x, 0.2, z);
     boss.castShadow = true;
     panGroup.add(boss);
 
-    const bossHole = register(new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.36, radius * 0.36, 0.19, 24), materials.rubber), "oil-pan");
+    const bossHole = register(new THREE.Mesh(makeCylinderGeometry(radius * 0.36, radius * 0.36, 0.19, 24), materials.rubber), "oil-pan");
     bossHole.position.set(x, 0.3, z);
     panGroup.add(bossHole);
   });
@@ -654,7 +698,7 @@ function buildOilPan() {
   for (let index = 0; index < 56; index += 1) {
     const x = -1.45 + Math.random() * 2.9;
     const z = -0.92 + Math.random() * 1.84;
-    const spot = new THREE.Mesh(new THREE.CircleGeometry(0.012 + Math.random() * 0.025, 10), materials.grime);
+    const spot = new THREE.Mesh(makeCircleGeometry(0.012 + Math.random() * 0.025, 10), materials.grime);
     spot.position.set(x, 0.315 + Math.random() * 0.01, z);
     spot.rotation.x = -Math.PI / 2;
     spot.rotation.z = Math.random() * Math.PI;
@@ -665,17 +709,17 @@ function buildOilPan() {
     makeCylinderBetween(new THREE.Vector3(1.28, -0.68, 0.82), new THREE.Vector3(1.72, -0.68, 0.82), 0.065, materials.brass),
     "drain-fitting",
   );
-  const drainCap = register(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.18), materials.brass), "drain-fitting");
+  const drainCap = register(new THREE.Mesh(makeBoxGeometry(0.18, 0.16, 0.18), materials.brass), "drain-fitting");
   drainCap.position.set(1.8, -0.68, 0.82);
   drainCap.rotation.y = 0.2;
-  const drainHandle = register(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.08), materials.brass), "drain-fitting");
+  const drainHandle = register(new THREE.Mesh(makeBoxGeometry(0.42, 0.04, 0.08), materials.brass), "drain-fitting");
   drainHandle.position.set(1.67, -0.52, 0.82);
   drainHandle.rotation.z = 0.45;
   panGroup.add(drainStem, drainCap, drainHandle);
 }
 
 function buildContext() {
-  const filter = register(new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.92, 48), new THREE.MeshStandardMaterial({
+  const filter = register(new THREE.Mesh(makeCylinderGeometry(0.34, 0.34, 0.92, 48), new THREE.MeshStandardMaterial({
     color: 0xf1f5f9,
     roughness: 0.42,
     metalness: 0.12,
@@ -685,19 +729,19 @@ function buildContext() {
   filter.castShadow = true;
   contextGroup.add(filter);
 
-  const filterBand = register(new THREE.Mesh(new THREE.CylinderGeometry(0.345, 0.345, 0.08, 48), materials.blueMark), "oil-filter");
+  const filterBand = register(new THREE.Mesh(makeCylinderGeometry(0.345, 0.345, 0.08, 48), materials.blueMark), "oil-filter");
   filterBand.rotation.z = Math.PI / 2;
   filterBand.position.set(-2.23, -0.22, 0.1);
   contextGroup.add(filterBand);
 
-  const subframe = register(new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.18, 0.32), materials.black), "front-subframe");
+  const subframe = register(new THREE.Mesh(makeBoxGeometry(4.8, 0.18, 0.32), materials.black), "front-subframe");
   subframe.position.set(0, -1.28, 1.42);
   subframe.rotation.y = -0.08;
   subframe.castShadow = true;
   subframe.receiveShadow = true;
   contextGroup.add(subframe);
 
-  const subframe2 = register(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 3.2), materials.black), "front-subframe");
+  const subframe2 = register(new THREE.Mesh(makeBoxGeometry(0.28, 0.16, 3.2), materials.black), "front-subframe");
   subframe2.position.set(-1.96, -1.23, 0.26);
   subframe2.rotation.y = 0.16;
   contextGroup.add(subframe2);
@@ -709,18 +753,18 @@ function buildContext() {
   exhaust.castShadow = true;
   contextGroup.add(exhaust);
 
-  const exhaustClamp = register(new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.025, 12, 32), materials.panDark), "exhaust-pipe");
+  const exhaustClamp = register(new THREE.Mesh(makeTorusGeometry(0.17, 0.025, 12, 32), materials.panDark), "exhaust-pipe");
   exhaustClamp.position.set(2.32, -0.4, -0.08);
   exhaustClamp.rotation.x = Math.PI / 2.1;
   contextGroup.add(exhaustClamp);
 
-  const bell = register(new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.9, 0.32, 56, 1, true), materials.panDark), "bellhousing");
+  const bell = register(new THREE.Mesh(makeCylinderGeometry(0.75, 0.9, 0.32, 56, 4, true), materials.panDark), "bellhousing");
   bell.position.set(0.05, 0.5, -1.82);
   bell.rotation.x = Math.PI / 2;
   bell.scale.set(1.25, 0.55, 1);
   contextGroup.add(bell);
 
-  const ring = register(new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.035, 10, 80), materials.black), "bellhousing");
+  const ring = register(new THREE.Mesh(makeTorusGeometry(0.58, 0.035, 10, 80), materials.black), "bellhousing");
   ring.position.set(0.05, 0.5, -1.98);
   ring.rotation.x = Math.PI / 2;
   ring.scale.set(1.28, 0.68, 1);
@@ -730,7 +774,7 @@ function buildContext() {
     makeCylinderBetween(new THREE.Vector3(-1.18, 0.36, -0.85), new THREE.Vector3(-0.18, 0.28, -0.58), 0.045, materials.oilGold, 16),
     "oil-pickup",
   );
-  const pickupBox = register(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.28), materials.oilGold), "oil-pickup");
+  const pickupBox = register(new THREE.Mesh(makeBoxGeometry(0.42, 0.16, 0.28), materials.oilGold), "oil-pickup");
   pickupBox.position.set(-1.25, 0.34, -0.88);
   pickupBox.rotation.y = 0.22;
   internalsGroup.add(pickup, pickupBox);
@@ -755,7 +799,7 @@ function addLights() {
   scene.add(warm);
 
   const floor = new THREE.Mesh(
-    new THREE.CircleGeometry(4.2, 96),
+    makeCircleGeometry(4.2, 96),
     new THREE.MeshStandardMaterial({
       color: 0x17191b,
       roughness: 0.72,
@@ -769,7 +813,7 @@ function addLights() {
   scene.add(floor);
 
   const floorLine = new THREE.Mesh(
-    new THREE.TorusGeometry(4.18, 0.006, 8, 160),
+    makeTorusGeometry(4.18, 0.006, 8, 160),
     new THREE.MeshBasicMaterial({ color: 0x30353a, transparent: true, opacity: 0.9 }),
   );
   floorLine.rotation.x = Math.PI / 2;
@@ -978,7 +1022,17 @@ function animate() {
 
   updateLabels();
   renderer.render(scene, camera);
+  setPolyStatus();
 }
+
+window.fusionViewerDiagnostics = {
+  getTriangles: () => renderer.info.render.triangles,
+  getRenderInfo: () => ({
+    triangles: renderer.info.render.triangles,
+    calls: renderer.info.render.calls,
+    points: renderer.info.render.points,
+  }),
+};
 
 await loadFolderPhotoData();
 buildOilPan();

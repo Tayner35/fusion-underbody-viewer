@@ -2,7 +2,9 @@
 
 Static GitHub Pages viewer for a 2016 Ford Fusion Hybrid SE FWD oil pan and lower-engine underbody reconstruction.
 
-The site uses a vendored Three.js runtime, a procedural 3D model, curated source photos, and a small sparse point-cloud overlay. It does not require a build step.
+The site uses a vendored Three.js runtime, a high-detail procedural 3D model, curated source photos, and a small sparse point-cloud overlay. It does not require a build step.
+
+The viewer reports its current rendered triangle count in the viewport metadata. The high-detail procedural mesh was measured locally at more than 10x the original rendered triangle count.
 
 ## Run Locally
 
